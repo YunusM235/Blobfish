@@ -97,17 +97,21 @@ inline void addFeature(Accumulator& acc, Piece piece, int square) {
         _mm256_storeu_si256(reinterpret_cast<__m256i*>(&acc.white[i]), _mm256_add_epi16(w_acc, w_weights));
         _mm256_storeu_si256(reinterpret_cast<__m256i*>(&acc.black[i]), _mm256_add_epi16(b_acc, b_weights));
     }
-
 }
 
 inline void removeFeature(Accumulator& acc, Piece piece, int square) {
     int w = index768(piece, square, WHITE);
     int b = index768(piece, square, BLACK);
-    for (int i = 0; i < HIDDEN_LAYER; i++) {
-        acc.white[i] -= L0W[w][i];
-        acc.black[i] -= L0W[b][i];
+    for (int i = 0; i < HIDDEN_LAYER; i += 16) {
+        __m256i w_acc = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&acc.white[i]));
+        __m256i b_acc = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&acc.black[i]));
+        __m256i w_weights = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&L0W[w][i]));
+        __m256i b_weights = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&L0W[b][i]));
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(&acc.white[i]), _mm256_sub_epi16(w_acc, w_weights));
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(&acc.black[i]), _mm256_sub_epi16(b_acc, b_weights));
     }
 }
+
 
 // Updates accumulator for a pseudo legal move.
 void addMoveToAccumulator(Accumulator& A, const Board& board, Move move) {
