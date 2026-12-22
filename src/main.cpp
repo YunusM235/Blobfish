@@ -71,8 +71,11 @@ int generateGame (std::ofstream& file) {
     // 0 White won, 1 Black won, 2 Draw
     int result;
     std::vector<std::pair<std::string, int>> boardHistory;
+
+    int wCounter = 0, bCounter = 0;
+
     while (true) {
-        if (board.isRepetition() || board.getHalfMoveClock()==100) {
+        if (board.isRepetition(3) || board.getHalfMoveClock()==100 || board.insufficientMaterial()) {
             result = 2;
             break;
         }
@@ -93,15 +96,23 @@ int generateGame (std::ofstream& file) {
 
         bool isCapture = board.getPieceOnSquare(bestMove.targetSquare()) != EMPTY || bestMove.moveType() == EN_PASSANT;
         // Don't record positions where best move is a capture
-        if (!isCapture && !board.kingAttacked(board.getSideToMove()) && std::abs(score) <= 3000) {
+        if (!isCapture && bestMove.moveType() != PROMOTION && !board.kingAttacked(board.getSideToMove()) && std::abs(score) <= 3000) {
             boardHistory.push_back({boardToFen(board), board.getSideToMove()==WHITE?score:-score});
         }
 
-        if (score > 3000) {
-            result = board.getSideToMove();
+        int whiteScore = board.getSideToMove()==WHITE ? score : -score;
+        
+        if (whiteScore > 1500) wCounter++;
+        else wCounter = 0;
+
+        if (whiteScore < -1500) bCounter++;
+        else bCounter = 0;
+
+        if (whiteScore > 3000 || wCounter >= 4) {
+            result = WHITE;
             break;
-        } else if (score < -3000) {
-            result = board.getSideToMove()==WHITE?BLACK:WHITE;
+        } else if (whiteScore < -3000 || bCounter >= 4) {
+            result = BLACK;
             break;
         }
 

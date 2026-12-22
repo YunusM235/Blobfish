@@ -196,9 +196,10 @@ class Board {
         return gamePhase;
     }
 
-    //checks if the current position was already on the board before
-    bool isRepetition() const;
+    //checks if the current position was already on the board before (n times)
+    bool isRepetition(int n=2) const;
 
+    bool insufficientMaterial() const;
 
     void printAllBitboards();
 

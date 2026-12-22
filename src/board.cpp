@@ -118,12 +118,29 @@ Board::Board(std::string fen){
     boardStateHistory[ply].setBoardState(enPassantSquare, std::stoi(substrings[11]), castlingRights, BOARD_ZOBRIST);
 }
 
-bool Board::isRepetition() const {
-    for (int i=ply-2;i>=ply-boardStateHistory[ply].halfmoveClock();i-=2) {
-        if (boardStateHistory[i].hashValue()==boardStateHistory[ply].hashValue()) return true;
+bool Board::isRepetition(int n) const {
+    int k = 1;
+    for (int i=ply-2; i>= 0 && i>=ply-boardStateHistory[ply].halfmoveClock();i-=2) {
+        if (boardStateHistory[i].hashValue()==boardStateHistory[ply].hashValue()) k++;
+        if (k==n) return true;
     }
     return false;
 }
+
+bool Board::insufficientMaterial() const {
+
+    int pieces = countSetBits(occupiedBitboard);
+
+    if (pieces == 2) return true;
+    if (pieces == 3) {
+        if (pieceBitboards[WHITE][BISHOP] || pieceBitboards[BLACK][BISHOP]
+            || pieceBitboards[WHITE][KNIGHT] || pieceBitboards[BLACK][KNIGHT]) return true;
+    }
+ 
+    return false;
+}
+
+
 
 void Board::printAllBitboards(){
     for (int i=1; i<7; i++){
@@ -484,6 +501,7 @@ void Board::makeMove(Move move){
     // pawn promotion
     if (move.moveType()==PROMOTION){
         PieceType promotion = static_cast<PieceType>(move.pawnPromotion()+2);
+        gamePhase += piecePhase[promotion];
         newHashValue ^= PIECE_ZOBRIST[sideToMove][PAWN][targetSquare];
         newHashValue ^= PIECE_ZOBRIST[sideToMove][promotion][targetSquare];
         materialScore += pieceValue[sideToMove][promotion] - pieceValue[sideToMove][PAWN];
@@ -546,9 +564,9 @@ void Board::undoMove(){
     int sourceSquare = move.sourceSquare();
     int targetSquare = move.targetSquare();
     // pawn promotion
-
     if (move.moveType()==PROMOTION){
         PieceType promotion = static_cast<PieceType>(move.pawnPromotion()+2);
+        gamePhase -= piecePhase[promotion];
         materialScore += pieceValue[sideToMove][PAWN] - pieceValue[sideToMove][promotion];
         clearBit(pieceBitboards[sideToMove][promotion], targetSquare);
         setBit(pieceBitboards[sideToMove][PAWN], targetSquare);

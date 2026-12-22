@@ -88,7 +88,13 @@ int quiescence(Board& board, int alpha, int beta) {
         if (!board.isLegal(move)) continue;
         accStack.addMove(board, move);
         board.makeMove(move);
-        int score = -quiescence(board, -beta, -alpha);
+        int score;
+        if (board.kingAttacked(board.getSideToMove())) {
+            // if in check we also want to consider non-captures
+            score = -alphaBeta(board, -beta, -alpha, 0);
+        } else {
+            score = -quiescence(board, -beta, -alpha);
+        }
         board.undoMove();
         accStack.pop();
         if (score>=beta) return score;
@@ -109,13 +115,14 @@ int alphaBeta(Board& board, int alpha, int beta, int depth) {
     if (stopSearch) return 0;
     if (board.isRepetition() || board.getHalfMoveClock()==100) return 0;
 
+    int kingSquare = firstBit(board.getPieceBitboard(board.getSideToMove(),KING));
+    bool inCheck = board.isAttacked(kingSquare, board.getOtherColor());
+    if (inCheck && depth<2*rootDepth) depth++;
+
     if (depth==0) {
         return quiescence(board, alpha, beta);
     }
 
-    int kingSquare = firstBit(board.getPieceBitboard(board.getSideToMove(),KING));
-    bool inCheck = board.isAttacked(kingSquare, board.getOtherColor());
-    if (inCheck && depth<2*rootDepth) depth++;
     uint32_t hashIndex = board.getHashValue()&(TT_SIZE-1);
     if (hashTable[hashIndex].hash_key==board.getHashValue() && hashTable[hashIndex].depth>=depth) {
         ScoreType scoreType = hashTable[hashIndex].scoreType();
@@ -320,7 +327,7 @@ Move searchBestMove(Board &board, int searchTime) {
                     currBestScore = score;
                     currBestMove = moves.getMove(i);
                 }
-                if (score > beta) {
+                if (score >= beta && beta < MAX) {
                     failHigh = true;
                     break;
                 }
@@ -368,19 +375,21 @@ std::pair<Move, int> searchDataGeneration(Board& board, int maxNodes) {
 
     int bestScore=MIN;
     Move bestMove = moves.getMove(0);
+    int scores[256];
 
     for (int depth = 1; depth<64; depth++) {
         rootDepth = depth;
         Move currBestMove = bestMove;
         int currBestScore = MIN;
 
-        for (int i = 0; i < moves.getSize(); i++) {
+        for (int i=moves.getSize()-1; i>=0; i--) {
             accStack.addMove(board, moves.getMove(i));
             board.makeMove(moves.getMove(i));
             int score = -alphaBeta(board, MIN, -currBestScore, depth - 1);
             board.undoMove();
             accStack.pop();
             if (stopSearch) break;
+            scores[i] = score;
             if (score > currBestScore) {
                 currBestScore = score;
                 currBestMove = moves.getMove(i);
@@ -390,6 +399,7 @@ std::pair<Move, int> searchDataGeneration(Board& board, int maxNodes) {
         if (stopSearch) break;
         bestMove = currBestMove;
         bestScore = currBestScore;
+        moves.sortMoves(scores);
         if (nodes >= nodeLimit) break;
 
     }
