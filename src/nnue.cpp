@@ -6,8 +6,8 @@
 
 int16_t L0W[768][HIDDEN_LAYER];
 int16_t L0B[HIDDEN_LAYER];
-int16_t L1W[2*HIDDEN_LAYER];
-int16_t L1B;
+int16_t L1W[OUTPUT_BUCKETS][2*HIDDEN_LAYER];
+int16_t L1B[OUTPUT_BUCKETS];
 
 void loadNNUE(std::string filePath) {
     std::ifstream file(filePath, std::ios::binary);
@@ -18,9 +18,7 @@ void loadNNUE(std::string filePath) {
     file.read(reinterpret_cast<char*>(L0W), sizeof(L0W));
     file.read(reinterpret_cast<char*>(L0B), sizeof(L0B));
     file.read(reinterpret_cast<char*>(L1W), sizeof(L1W));
-    int16_t l1bBlock[32];
-    file.read(reinterpret_cast<char*>(l1bBlock), sizeof(l1bBlock));
-    L1B = l1bBlock[0];
+    file.read(reinterpret_cast<char*>(L1B), sizeof(L1B));
 }
 
 inline int index768(Piece piece, int square, Color sideToMove) {
@@ -75,13 +73,19 @@ int64_t screlu_weight(const int16_t* acc, const int16_t* weights) {
     return sumFinal;
 }
 
-int evaluateNNUE(const Accumulator& A, Color sideToMove) {
+int evaluateNNUE(const Accumulator& A, const Board& board) {
+
+    int pieces = countSetBits(board.getOccupiedBitboard());
+    int bucket = (pieces - 2) / 4;
+
+    Color sideToMove = board.getSideToMove();
+
     const int16_t* movingA = (sideToMove == WHITE) ? A.white : A.black;
     const int16_t* otherA = (sideToMove == WHITE) ? A.black : A.white;
     int64_t sum = 0;
-    sum += screlu_weight(movingA, L1W);
-    sum += screlu_weight(otherA, L1W + HIDDEN_LAYER);
-    sum += static_cast<int64_t>(QA) * L1B;
+    sum += screlu_weight(movingA, L1W[bucket]);
+    sum += screlu_weight(otherA, L1W[bucket] + HIDDEN_LAYER);
+    sum += static_cast<int64_t>(QA) * L1B[bucket];
     return static_cast<int>((sum * SCALE / (static_cast<int64_t>(QA) * QA * QB)));
 }
 
