@@ -74,7 +74,7 @@ int quiescence(Board& board, int alpha, int beta) {
     if (stopSearch) return 0;
     MoveList moves;
     board.generateCaptures(moves);
-    int eval = accStack.eval(board.getSideToMove());
+    int eval = accStack.eval(board);
     if (eval>=beta) return eval;
     if (board.getGamePhase()>3 && eval + 1000 < alpha) return eval;
     if (eval>alpha) alpha = eval;
@@ -144,7 +144,7 @@ int alphaBeta(Board& board, int alpha, int beta, int depth) {
     }
 
     if (!inCheck && depth <= 7) {
-        int eval = accStack.eval(board.getSideToMove());
+        int eval = accStack.eval(board);
         if (eval - 120 * depth >= beta) {
             return eval - 120 * depth;
         }

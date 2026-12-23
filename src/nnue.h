@@ -3,15 +3,16 @@
 #include <string>
 #include "board.h"
 
-constexpr int SCALE = 400;
+constexpr int SCALE = 300;
 constexpr int QA = 255;
 constexpr int QB = 64;
-constexpr int HIDDEN_LAYER = 256;
+constexpr int HIDDEN_LAYER = 512;
+constexpr int OUTPUT_BUCKETS = 8;
 
 extern int16_t L0W[768][HIDDEN_LAYER];
 extern int16_t L0B[HIDDEN_LAYER];
-extern int16_t L1W[2*HIDDEN_LAYER];
-extern int16_t L1B;
+extern int16_t L1W[OUTPUT_BUCKETS][2*HIDDEN_LAYER];
+extern int16_t L1B[OUTPUT_BUCKETS];
 
 void loadNNUE(std::string filePath);
 
@@ -21,7 +22,7 @@ struct Accumulator {
 };
 
 void calculateAccumulator(const Board& board, Accumulator& acc);
-int evaluateNNUE(const Accumulator& A, Color sideToMove);
+int evaluateNNUE(const Accumulator& A, const Board& board);
 void addMoveToAccumulator(Accumulator& A, const Board& board, Move move);
 
 struct AccumulatorStack {
@@ -44,8 +45,8 @@ struct AccumulatorStack {
         
     }
 
-    int eval(Color sideToMove) {
-        return evaluateNNUE(stack[index], sideToMove);
+    int eval(const Board& board) {
+        return evaluateNNUE(stack[index], board);
     }
 
 };
