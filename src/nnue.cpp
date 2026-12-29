@@ -100,10 +100,12 @@ inline void removeFeature(Accumulator& acc, Piece piece, int square) {
     }
 }
 
+void AccumulatorStack::addMove(const Board& board, Move move) {
+    index++;
 
-// Updates accumulator for a pseudo legal move.
-void addMoveToAccumulator(Accumulator& A, const Board& board, Move move) {
-
+    Accumulator& newAcc = stack[index];
+    const Accumulator& oldAcc = stack[index-1];
+    
     int source = move.sourceSquare();
     int target = move.targetSquare();
     Piece movingPiece = board.getPieceOnSquare(source);
@@ -111,16 +113,34 @@ void addMoveToAccumulator(Accumulator& A, const Board& board, Move move) {
     Color otherSide = side==WHITE?BLACK:WHITE;
 
     if (move.moveType() == NORMAL) {
-        Piece capturedPiece = board.getPieceOnSquare(target);
-        removeFeature(A, movingPiece, source);
-        if (capturedPiece != EMPTY) removeFeature(A, capturedPiece, target);
-        addFeature(A, movingPiece, target);
-        return;
+            Piece capturedPiece = board.getPieceOnSquare(target);
+            int wSource = index768(movingPiece, source, WHITE);
+            int wTarget = index768(movingPiece, target, WHITE);
+            int bSource = index768(movingPiece, source, BLACK);
+            int bTarget = index768(movingPiece, target, BLACK);
+            if (capturedPiece == EMPTY) {
+                for (int i=0; i<HIDDEN_LAYER; i++) {
+                    newAcc.white[i] = oldAcc.white[i] - L0W[wSource][i] + L0W[wTarget][i];
+                    newAcc.black[i] = oldAcc.black[i] - L0W[bSource][i] + L0W[bTarget][i];
+                }
+            } else {
+                int wCaptured = index768(capturedPiece, target, WHITE);
+                int bCaptured = index768(capturedPiece, target, BLACK);
+                for (int i=0; i<HIDDEN_LAYER; i++) {
+                    newAcc.white[i] = oldAcc.white[i] - L0W[wSource][i] + L0W[wTarget][i] - L0W[wCaptured][i];
+                    newAcc.black[i] = oldAcc.black[i] - L0W[bSource][i] + L0W[bTarget][i] - L0W[bCaptured][i];
+                }
+            }
+
+            
+            return;
     }
 
+    newAcc = oldAcc; 
+
     if (move.moveType() == CASTLE) {
-        removeFeature(A, movingPiece, source);
-        addFeature(A, movingPiece, target);
+        removeFeature(newAcc, movingPiece, source);
+        addFeature(newAcc, movingPiece, target);
         Piece rook = get_piece(side, ROOK);
         int rookSource, rookTarget;
         switch (target) {
@@ -142,26 +162,25 @@ void addMoveToAccumulator(Accumulator& A, const Board& board, Move move) {
                 break;
             default: break;
         }
-        removeFeature(A, rook, rookSource);
-        addFeature(A, rook, rookTarget);
+        removeFeature(newAcc, rook, rookSource);
+        addFeature(newAcc, rook, rookTarget);
         return;
     }
 
     if (move.moveType() == PROMOTION) {
         Piece capturedPiece = board.getPieceOnSquare(target);
         Piece promotedPiece = get_piece(side, static_cast<PieceType>(move.pawnPromotion() + 2));
-        removeFeature(A, movingPiece, source);
-        if (capturedPiece != EMPTY) removeFeature(A, capturedPiece, target);
-        addFeature(A, promotedPiece, target);
+        removeFeature(newAcc, movingPiece, source);
+        if (capturedPiece != EMPTY) removeFeature(newAcc, capturedPiece, target);
+        addFeature(newAcc, promotedPiece, target);
         return;
     }
 
     if (move.moveType() == EN_PASSANT) {
         int square = (side == WHITE) ? target + SOUTH : target + NORTH;
-        removeFeature(A, movingPiece, source);
-        removeFeature(A, get_piece(otherSide, PAWN), square);
-        addFeature(A, movingPiece, target);
+        removeFeature(newAcc, movingPiece, source);
+        removeFeature(newAcc, get_piece(otherSide, PAWN), square);
+        addFeature(newAcc, movingPiece, target);
         return;
     }
-
 }

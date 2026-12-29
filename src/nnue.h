@@ -38,12 +38,8 @@ struct AccumulatorStack {
         index--;
     }
 
-    void addMove(const Board& board, Move move) {
-        index++;
-        stack[index] = stack[index-1];
-        addMoveToAccumulator(stack[index], board, move);
-        
-    }
+    void addMove(const Board& board, Move move);
+
 
     int eval(const Board& board) {
         return evaluateNNUE(stack[index], board);
