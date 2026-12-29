@@ -22,7 +22,6 @@ UCI chess engine written in C++
     - Accumulator of size 256
     - Trained on 210M positions from self-play
     - Trained using [bullet](https://github.com/jw1912/bullet)
-    - Inference uses SIMD instructions
 - Search
     - Alpha-beta pruning
     - Quiescence search

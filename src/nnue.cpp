@@ -2,7 +2,6 @@
 #include <fstream>
 #include <iostream>
 #include "helperFunctions.h"
-#include <immintrin.h>
 
 int16_t L0W[768][HIDDEN_LAYER];
 int16_t L0B[HIDDEN_LAYER];
@@ -55,22 +54,16 @@ void calculateAccumulator(const Board& board, Accumulator& A) {
 // takes in accumulator for one side and the weights.
 // applies SCReLU to accumulator values and multiplies with the weight and then sums everything
 int64_t screlu_weight(const int16_t* acc, const int16_t* weights) {
-    const __m256i zero = _mm256_setzero_si256();
-    const __m256i qa = _mm256_set1_epi16(QA);
-    __m256i sum = _mm256_setzero_si256();
-
-    for (int i = 0; i < HIDDEN_LAYER; i += 16) {
-        __m256i CReLU = _mm256_min_epi16(_mm256_max_epi16(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(&acc[i])), zero), qa);
-        __m256i weight = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&weights[i]));
-        __m256i CReLU_weight = _mm256_mullo_epi16(weight, CReLU);
-        __m256i x = _mm256_madd_epi16(CReLU_weight, CReLU);
-        sum = _mm256_add_epi32(sum, x);
+    int32_t sum = 0;
+    for (int i=0; i<HIDDEN_LAYER; i++) {
+        int x;
+        if (acc[i]<0) x = 0;
+        else if (acc[i]>QA) x = QA;
+        else x = acc[i];
+        int16_t y = x * weights[i];
+        sum += y * x;
     }
-    int32_t sumParts[8];
-    _mm256_storeu_si256(reinterpret_cast<__m256i*>(sumParts), sum);
-    int64_t sumFinal = 0;
-    for (int i=0;i<8;i++) sumFinal += sumParts[i];
-    return sumFinal;
+    return sum;
 }
 
 int evaluateNNUE(const Accumulator& A, const Board& board) {
@@ -92,27 +85,18 @@ int evaluateNNUE(const Accumulator& A, const Board& board) {
 inline void addFeature(Accumulator& acc, Piece piece, int square) {
     int w = index768(piece, square, WHITE);
     int b = index768(piece, square, BLACK);
-    // adds 16 weights at once to the accumulator using SIMD intrinsics
-    for (int i = 0; i < HIDDEN_LAYER; i += 16) {
-        __m256i w_acc = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&acc.white[i]));
-        __m256i b_acc = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&acc.black[i]));
-        __m256i w_weights = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&L0W[w][i]));
-        __m256i b_weights = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&L0W[b][i]));
-        _mm256_storeu_si256(reinterpret_cast<__m256i*>(&acc.white[i]), _mm256_add_epi16(w_acc, w_weights));
-        _mm256_storeu_si256(reinterpret_cast<__m256i*>(&acc.black[i]), _mm256_add_epi16(b_acc, b_weights));
+    for (int i = 0; i < HIDDEN_LAYER; i++) {
+        acc.white[i] += L0W[w][i];
+        acc.black[i] += L0W[b][i];
     }
 }
 
 inline void removeFeature(Accumulator& acc, Piece piece, int square) {
     int w = index768(piece, square, WHITE);
     int b = index768(piece, square, BLACK);
-    for (int i = 0; i < HIDDEN_LAYER; i += 16) {
-        __m256i w_acc = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&acc.white[i]));
-        __m256i b_acc = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&acc.black[i]));
-        __m256i w_weights = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&L0W[w][i]));
-        __m256i b_weights = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&L0W[b][i]));
-        _mm256_storeu_si256(reinterpret_cast<__m256i*>(&acc.white[i]), _mm256_sub_epi16(w_acc, w_weights));
-        _mm256_storeu_si256(reinterpret_cast<__m256i*>(&acc.black[i]), _mm256_sub_epi16(b_acc, b_weights));
+        for (int i = 0; i < HIDDEN_LAYER; i++) {
+        acc.white[i] -= L0W[w][i];
+        acc.black[i] -= L0W[b][i];
     }
 }
 
