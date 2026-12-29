@@ -68,8 +68,7 @@ int64_t screlu_weight(const int16_t* acc, const int16_t* weights) {
 
 int evaluateNNUE(const Accumulator& A, const Board& board) {
 
-    int pieces = countSetBits(board.getOccupiedBitboard());
-    int bucket = (pieces - 2) / 4;
+    int bucket = (board.pieceCount() - 2) / 4;
 
     Color sideToMove = board.getSideToMove();
 

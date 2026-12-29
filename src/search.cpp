@@ -53,7 +53,7 @@ void sortNonCaptures(const Board& board, MoveList& moves, int depth) {
     }
     int bestScore=INT_MIN;
     int bestPos=0;
-    for (int i=0;i<moves.getSize()-1;i++) {
+    for (int i=0;i<moves.getSize();i++) {
         Move move = moves.getMove(i);
         int score = historyScore[color][move.sourceSquare()][move.targetSquare()];
         if (score>bestScore) {
@@ -114,7 +114,7 @@ int alphaBeta(Board& board, int alpha, int beta, int depth) {
     }
     if (stopSearch) return 0;
     if (board.isRepetition() || board.getHalfMoveClock()==100) return 0;
-
+    if (board.pieceCount() <= 3 && board.insufficientMaterial()) return 0;
     int kingSquare = firstBit(board.getPieceBitboard(board.getSideToMove(),KING));
     bool inCheck = board.isAttacked(kingSquare, board.getOtherColor());
     if (inCheck && depth<2*rootDepth) depth++;

@@ -196,6 +196,10 @@ class Board {
         return gamePhase;
     }
 
+    int pieceCount() const {
+        return __builtin_popcountll(occupiedBitboard);
+    }
+
     //checks if the current position was already on the board before (n times)
     bool isRepetition(int n=2) const;
 
