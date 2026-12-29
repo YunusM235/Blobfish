@@ -67,10 +67,8 @@ void sortNonCaptures(const Board& board, MoveList& moves, int depth) {
 
 int quiescence(Board& board, int alpha, int beta) {
     nodes++;
-    if ((nodes&2047)==0) {
-        if (std::chrono::steady_clock::now()>=hardLimit) return 0;
-        if (nodeLimit && nodes>=nodeLimit) stopSearch=true;
-    }
+    if (nodeLimit && nodes > nodeLimit) stopSearch = true;
+    if ((nodes&255)==0 && std::chrono::steady_clock::now()>=hardLimit) stopSearch = true;
     if (stopSearch) return 0;
     MoveList moves;
     board.generateCaptures(moves);
@@ -97,6 +95,7 @@ int quiescence(Board& board, int alpha, int beta) {
         }
         board.undoMove();
         accStack.pop();
+        if (stopSearch) return 0;
         if (score>=beta) return score;
         if (score>bestScore) {
             bestScore=score;
@@ -108,10 +107,8 @@ int quiescence(Board& board, int alpha, int beta) {
 
 int alphaBeta(Board& board, int alpha, int beta, int depth) {
     nodes++;
-    if ((nodes&2047)==0) {
-        if (std::chrono::steady_clock::now()>=hardLimit) stopSearch=true;
-        if (nodeLimit && nodes>=nodeLimit) stopSearch=true;
-    }
+    if (nodeLimit && nodes > nodeLimit) stopSearch = true;
+    if ((nodes&255)==0 && std::chrono::steady_clock::now()>=hardLimit) stopSearch = true;
     if (stopSearch) return 0;
     if (board.isRepetition() || board.getHalfMoveClock()==100) return 0;
     if (board.pieceCount() <= 3 && board.insufficientMaterial()) return 0;
@@ -138,6 +135,7 @@ int alphaBeta(Board& board, int alpha, int beta, int depth) {
         board.doNullMove();
         int score = -alphaBeta(board, -beta, -beta+1, depth-3);
         board.undoNullMove();
+        if (stopSearch) return 0;
         if (score>=beta) {
             return score;
         }
@@ -263,7 +261,7 @@ int alphaBeta(Board& board, int alpha, int beta, int depth) {
 
 
 
-Move searchBestMove(Board &board, int searchTime) {
+Move searchBestMove(Board &board, int softBound, int hardBound) {
     accStack.reset(board);
     std::memset(historyScore, 0, sizeof(historyScore));
     nodes=0;
@@ -279,8 +277,6 @@ Move searchBestMove(Board &board, int searchTime) {
     Move bestMove, currBestMove;
     bestMove = moves.getMove(0);
     if (moves.getSize()==1) return bestMove;
-    int softBound = searchTime * 6 / 10;
-    int hardBound = searchTime * 5 / 2;
 
     auto start = std::chrono::steady_clock::now();
     softLimit = start + std::chrono::milliseconds(softBound);
@@ -289,10 +285,7 @@ Move searchBestMove(Board &board, int searchTime) {
     stopSearch = false;
     int scores[256];
     for (int depth=1;depth<64;depth++) {
-        nodes=0;
         rootDepth = depth;
-        currBestScore = MIN;
-
         int delta = 20;
         int alpha, beta;
         if (depth <=3) {
@@ -322,6 +315,7 @@ Move searchBestMove(Board &board, int searchTime) {
                 }
                 board.undoMove();
                 accStack.pop();
+                if (stopSearch) return currBestMove;
                 scores[i] = score;
                 if (score > currBestScore) {
                     currBestScore = score;
@@ -331,7 +325,6 @@ Move searchBestMove(Board &board, int searchTime) {
                     failHigh = true;
                     break;
                 }
-                if (std::chrono::steady_clock::now()>=softLimit) break;
             }
             if (failHigh) {
                 delta += delta/2;
@@ -347,9 +340,11 @@ Move searchBestMove(Board &board, int searchTime) {
             break; // score was in window
         }
 
-        if (std::chrono::steady_clock::now()>=softLimit) break;
         bestScore = currBestScore;
         bestMove = currBestMove;
+
+        if (bestScore >= MATE || std::chrono::steady_clock::now()>=softLimit) break;
+
         moves.sortMoves(scores);
     }
 

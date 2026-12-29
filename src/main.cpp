@@ -55,7 +55,8 @@ int generateGame (std::ofstream& file) {
     // decided yet and king is not in check
     while (true) {
         board = Board();
-        for (int i = 0; i < 8; i++) {
+        int numMoves = 8 + (mt() & 1);
+        for (int i = 0; i < numMoves; i++) {
             MoveList movesPseudoLegal, moves;
             board.generateCaptures(movesPseudoLegal);
             board.generateNonCaptures(movesPseudoLegal);
@@ -92,7 +93,7 @@ int generateGame (std::ofstream& file) {
             break;
         }
 
-        auto [bestMove, score] = searchDataGeneration(board, 7000);
+        auto [bestMove, score] = searchDataGeneration(board, 6000);
 
         bool isCapture = board.getPieceOnSquare(bestMove.targetSquare()) != EMPTY || bestMove.moveType() == EN_PASSANT;
         // Don't record positions where best move is a capture
@@ -230,10 +231,11 @@ int main(int argc, char* argv[]) {
                     }
                 }
                 movesLeft = std::max(20, movesLeft-2);
-                int searchTime = board.getSideToMove()==WHITE?wtime:btime;
-                if (wtime==0 && btime==0) searchTime = 1000;
-                else searchTime = searchTime/movesLeft + increment * 9 /10;
-                Move bestMove = searchBestMove(board, searchTime);
+                int remaining = board.getSideToMove()==WHITE?wtime:btime;
+                int x = remaining/movesLeft + increment * 9 /10;
+                int hardBound = std::min(x * 5 / 2, remaining / 2);    
+                int softBound = std::min(x * 6 / 10, hardBound);
+                Move bestMove = searchBestMove(board, softBound, hardBound);
                 std::cout << "bestmove " << moveToString(bestMove) << "\n";
 
             } else if (str[i] == "stop") {

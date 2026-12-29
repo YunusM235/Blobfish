@@ -33,5 +33,5 @@ void sortCaptures (const Board& board, MoveList& moves);
 void sortNonCaptures(const Board& board, MoveList& moves, int depth);
 int quiescence(Board& board, int alpha, int beta);
 int alphaBeta(Board& board, int alpha, int beta, int depth);
-Move searchBestMove (Board& board, int searchTime);
+Move searchBestMove (Board& board, int softBound, int hardBound);
 std::pair<Move, int> searchDataGeneration(Board& board, int maxNodes);
