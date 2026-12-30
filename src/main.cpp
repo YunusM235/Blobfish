@@ -216,7 +216,7 @@ int main(int argc, char* argv[]) {
 
                 break;
             } else if (str[i] == "go") {
-                int wtime=0, btime=0, increment=0;
+                int wtime=0, btime=0, increment=0, movetime=0;
                 for (uint j=i+1;j<str.size();j++) {
                     if (str[j] == "wtime") {
                         wtime = std::stoi(str[j+1]);
@@ -229,12 +229,22 @@ int main(int argc, char* argv[]) {
                         increment = std::stoi(str[j+1]);
                         j++;
                     }
+                    if (str[j] == "movetime") {
+                        movetime = std::stoi(str[j+1]);
+                        j++;
+                    }
                 }
                 movesLeft = std::max(20, movesLeft-2);
-                int remaining = board.getSideToMove()==WHITE?wtime:btime;
-                int x = remaining/movesLeft + increment * 9 /10;
-                int hardBound = std::min(x * 5 / 2, remaining / 2);    
-                int softBound = std::min(x * 6 / 10, hardBound);
+                int hardBound, softBound;
+                if (movetime > 0) {
+                    hardBound = movetime;
+                    softBound = movetime * 9 / 10;
+                } else {
+                    int remaining = board.getSideToMove()==WHITE?wtime:btime;
+                    int x = remaining/movesLeft + increment * 9 /10;
+                    hardBound = std::min(x * 5 / 2, remaining / 2);    
+                    softBound = std::min(x * 6 / 10, hardBound);
+                }
                 Move bestMove = searchBestMove(board, softBound, hardBound);
                 std::cout << "bestmove " << moveToString(bestMove) << "\n";
 
