@@ -162,7 +162,10 @@ int alphaBeta(Board& board, int alpha, int beta, int depth) {
         accStack.pop();
         if (stopSearch) return 0;
         if (score>=beta) {
-            hashTable[hashIndex] = {board.getHashValue(), ttMove, score, depth, LOWER};
+            int ttScore = score;
+            if (ttScore>MATE) ttScore += board.getPly();
+            if (ttScore<-MATE) ttScore -= board.getPly();
+            hashTable[hashIndex] = {board.getHashValue(), ttMove, ttScore, depth, LOWER};
             return score;
         }
         if (score>bestScore) {
@@ -343,7 +346,7 @@ Move searchBestMove(Board &board, int softBound, int hardBound) {
         bestScore = currBestScore;
         bestMove = currBestMove;
 
-        if (bestScore >= MATE || std::chrono::steady_clock::now()>=softLimit) break;
+        if (std::chrono::steady_clock::now()>=softLimit) break;
 
         moves.sortMoves(scores);
     }
